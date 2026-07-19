@@ -1,0 +1,86 @@
+﻿<UserControl x:Class="SmartEnvMon.Views.HistoryQueryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:SmartEnvMon.ViewModels"
+             xmlns:conv="clr-namespace:SmartEnvMon.Converters"
+             d:DataContext="{d:DesignInstance vm:HistoryQueryViewModel}"
+              mc:Ignorable="d">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,5">
+            <TextBlock Text="历史数据查询" Style="{StaticResource PageTitle}" />
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,0,0,5">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="设备:" VerticalAlignment="Center" Margin="0,0,6,0" Width="40" />
+                    <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                              DisplayMemberPath="Name" Width="150" Margin="0,0,20,0" />
+                    <TextBlock Text="变量:" VerticalAlignment="Center" Margin="0,0,6,0" Width="40" />
+                    <ComboBox ItemsSource="{Binding Registers}" SelectedItem="{Binding SelectedRegister}"
+                              DisplayMemberPath="Name" Width="150" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="从:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <DatePicker SelectedDate="{Binding FromDate}" Width="120" Margin="0,0,10,0" />
+                    <TextBlock Text="到:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <DatePicker SelectedDate="{Binding ToDate}" Width="120" Margin="0,0,20,0" />
+                    <Button Content="最近1小时" Command="{Binding QuickRange1HourCommand}" Style="{StaticResource BtnInfo}" Padding="8,4" Margin="0,0,4,0" />
+                    <Button Content="最近6小时" Command="{Binding QuickRange6HoursCommand}" Style="{StaticResource BtnInfo}" Padding="8,4" Margin="0,0,4,0" />
+                    <Button Content="最近24小时" Command="{Binding QuickRange24HoursCommand}" Style="{StaticResource BtnInfo}" Padding="8,4" Margin="0,0,20,0" />
+                    <Button Content="查询" Command="{Binding QueryCommand}" Style="{StaticResource BtnPrimary}" Padding="15,4" Margin="0,0,4,0" FontWeight="Bold" />
+                    <Button Content="导出CSV" Command="{Binding ExportToCsvCommand}" Style="{StaticResource BtnSuccess}" Padding="10,4" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Text="{Binding StatusText}" Style="{StaticResource StatusText}" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource CardBorder}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="查询结果" FontWeight="Bold" Margin="0,0,0,4" />
+                <Grid Grid.Row="1">
+                    <DataGrid ItemsSource="{Binding QueryResults}" Style="{StaticResource DataGridStyle}" RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="时间" Binding="{Binding Timestamp}" Width="150" />
+                            <DataGridTextColumn Header="设备" Binding="{Binding DeviceName}" Width="100" />
+                            <DataGridTextColumn Header="变量" Binding="{Binding RegisterName}" Width="100" />
+                            <DataGridTextColumn Header="值" Binding="{Binding Value, StringFormat={}{0:F2}}" Width="80" />
+                            <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="50" />
+                            <DataGridCheckBoxColumn Header="报警" Binding="{Binding IsAlarm}" Width="60" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <!-- Loading Overlay -->
+                    <Border Background="#80FFFFFF" Visibility="{Binding IsQuerying, Converter={StaticResource BoolToVis}}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="正在查询..." FontSize="16" Foreground="#2196F3" FontWeight="Bold" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,182 @@
+﻿<UserControl x:Class="SmartEnvMon.Views.DeviceManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:SmartEnvMon.ViewModels"
+             xmlns:conv="clr-namespace:SmartEnvMon.Converters"
+             d:DataContext="{d:DesignInstance vm:DeviceManagementViewModel}"
+             mc:Ignorable="d" Background="#F5F5F5">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: Device List -->
+        <Border Grid.Column="0" Margin="0,0,5,0" Style="{StaticResource CardBorder}">
+            <Grid Margin="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="设备列表" Style="{StaticResource PageTitle}" Margin="0,0,0,8" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                          Style="{StaticResource DataGridStyle}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" />
+                        <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="120" />
+                        <DataGridTextColumn Header="端口" Binding="{Binding Port}" Width="60" />
+                        <DataGridCheckBoxColumn Header="启用" Binding="{Binding IsEnabled}" Width="50" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button Content="添加" Command="{Binding AddDeviceCommand}" Style="{StaticResource BtnPrimary}" Margin="0,0,4,0" />
+                    <Button Content="编辑" Command="{Binding EditDeviceCommand}" Style="{StaticResource BtnSuccess}" Margin="4,0" />
+                    <Button Content="删除" Command="{Binding DeleteDeviceCommand}" Style="{StaticResource BtnDanger}" Margin="4,0,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Right: Register List -->
+        <Border Grid.Column="1" Margin="5,0,0,0" Style="{StaticResource CardBorder}">
+            <Grid Margin="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="寄存器配置" Style="{StaticResource PageTitle}" Margin="0,0,0,8" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Registers}" SelectedItem="{Binding SelectedRegister}"
+                          Style="{StaticResource DataGridStyle}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" />
+                        <DataGridTextColumn Header="地址" Binding="{Binding Address}" Width="60" />
+                        <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="50" />
+                        <DataGridTextColumn Header="上限" Binding="{Binding HighAlarm, StringFormat={}{0:F1}}" Width="70" />
+                        <DataGridTextColumn Header="下限" Binding="{Binding LowAlarm, StringFormat={}{0:F1}}" Width="70" />
+                        <DataGridTextColumn Header="死区" Binding="{Binding Deadband, StringFormat={}{0:F2}}" Width="60" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button Content="添加" Command="{Binding AddRegisterCommand}" Style="{StaticResource BtnPrimary}" Margin="0,0,4,0" />
+                    <Button Content="编辑" Command="{Binding EditRegisterCommand}" Style="{StaticResource BtnSuccess}" Margin="4,0" />
+                    <Button Content="删除" Command="{Binding DeleteRegisterCommand}" Style="{StaticResource BtnDanger}" Margin="4,0,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Status Bar -->
+        <TextBlock Grid.ColumnSpan="2" Text="{Binding StatusText}" Style="{StaticResource StatusText}" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="0,0,0,2" />
+
+        <!-- Device Dialog Overlay -->
+        <Border Grid.ColumnSpan="2" Background="#80000000" Visibility="{Binding IsDeviceDialogOpen, Converter={StaticResource BoolToVis}}">
+            <Border Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="{Binding DeviceDialogTitle}" FontSize="18" FontWeight="Bold" Margin="0,0,0,16" />
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="名称:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditingDevice.Name}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="IP地址:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditingDevice.IpAddress}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="端口:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditingDevice.Port}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="从站ID:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EditingDevice.SlaveId}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="采集间隔:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditingDevice.IntervalMs}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="启用:" VerticalAlignment="Center" />
+                        <CheckBox Grid.Row="5" Grid.Column="1" IsChecked="{Binding EditingDevice.IsEnabled}" Margin="0,0,0,8" />
+
+                        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <Button Content="取消" Click="CancelDeviceDialog" Style="{StaticResource BtnDefault}" Margin="0,0,8,0" />
+                            <Button Content="保存" Command="{Binding SaveDeviceCommand}" Style="{StaticResource BtnSuccess}" FontWeight="Bold" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- Register Dialog Overlay -->
+        <Border Grid.ColumnSpan="2" Background="#80000000" Visibility="{Binding IsRegisterDialogOpen, Converter={StaticResource BoolToVis}}">
+            <Border Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="{Binding RegisterDialogTitle}" FontSize="18" FontWeight="Bold" Margin="0,0,0,16" />
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="名称:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditingRegister.Name}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="地址:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditingRegister.Address}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="数据类型:" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="2" Grid.Column="1" SelectedValue="{Binding EditingRegister.DataType}" SelectedValuePath="Content" Margin="0,0,0,8">
+                            <ComboBoxItem Content="Int16" />
+                            <ComboBoxItem Content="UInt16" />
+                            <ComboBoxItem Content="Int32" />
+                            <ComboBoxItem Content="Float" />
+                        </ComboBox>
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="单位:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EditingRegister.Unit}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="报警上限:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditingRegister.HighAlarm}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="报警下限:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding EditingRegister.LowAlarm}" Margin="0,0,0,8" Padding="4" />
+
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="死区:" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding EditingRegister.Deadband}" Margin="0,0,0,8" Padding="4" />
+
+                        <StackPanel Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <Button Content="取消" Click="CancelRegisterDialog" Style="{StaticResource BtnDefault}" Margin="0,0,8,0" />
+                            <Button Content="保存" Command="{Binding SaveRegisterCommand}" Style="{StaticResource BtnSuccess}" FontWeight="Bold" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>
