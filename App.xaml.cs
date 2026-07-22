@@ -16,6 +16,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            var ex = args.ExceptionObject as Exception;
+            MessageBox.Show($"未处理异常: {ex?.Message}\n\n{ex?.StackTrace}", "错误",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        };
+
+        Current.DispatcherUnhandledException += (_, args) =>
+        {
+            MessageBox.Show($"UI异常: {args.Exception.Message}\n\n{args.Exception.StackTrace}", "错误",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Debug()
             .WriteTo.File("logs/smartenvmon-.log",
@@ -40,6 +54,7 @@ public partial class App : Application
             services.AddSingleton<IModbusService, ModbusService>();
             services.AddSingleton<IAlarmService, AlarmService>();
             services.AddSingleton<IDataAcquisitionService, DataAcquisitionService>();
+            services.AddSingleton<IUserService, UserService>();
 
             services.AddTransient<DeviceManagementViewModel>();
             services.AddTransient<RealTimeDataViewModel>();
@@ -53,9 +68,19 @@ public partial class App : Application
             var db = ServiceProvider.GetRequiredService<IDatabaseService>();
             await db.InitializeAsync();
 
-            var mainWindow = new MainWindow();
-            mainWindow.Show();
-            Log.Information("SmartEnvMon 启动完成");
+            try
+            {
+                var mainWindow = new MainWindow();
+                mainWindow.Show();
+                Log.Information("SmartEnvMon 启动完成");
+            }
+            catch (Exception ex)
+            {
+                Log.Fatal(ex, "主窗口创建失败");
+                MessageBox.Show($"主窗口创建失败: {ex.GetType().Name}\n消息: {ex.Message}\n内部: {ex.InnerException?.Message}", "致命错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown();
+            }
         }
         catch (Exception ex)
         {

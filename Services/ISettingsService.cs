@@ -14,4 +14,5 @@ public interface ISettingsService
     int MaxDisplayPoints { get; }
     int RetentionDays { get; }
     T GetValue<T>(string section, string key, T defaultValue);
+    void SaveSettings(int modbusTimeoutMs, int modbusRetryCount, int reconnectIntervalMs, bool alarmSoundEnabled, string alarmSoundFile, int retentionDays);
 }

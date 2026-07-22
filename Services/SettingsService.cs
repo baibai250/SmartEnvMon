@@ -1,3 +1,6 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
 
 namespace SmartEnvMon.Services;
@@ -44,5 +47,20 @@ public class SettingsService : ISettingsService
         if (val == null) return defaultValue;
         try { return (T)Convert.ChangeType(val, typeof(T)); }
         catch { return defaultValue; }
+    }
+
+    public void SaveSettings(int modbusTimeoutMs, int modbusRetryCount, int reconnectIntervalMs,
+        bool alarmSoundEnabled, string alarmSoundFile, int retentionDays)
+    {
+        var configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
+        var json = File.ReadAllText(configPath);
+        var root = JsonNode.Parse(json)!.AsObject();
+        root["Modbus"]!["TimeoutMs"] = modbusTimeoutMs;
+        root["Modbus"]!["RetryCount"] = modbusRetryCount;
+        root["Modbus"]!["ReconnectIntervalMs"] = reconnectIntervalMs;
+        root["Alarm"]!["SoundEnabled"] = alarmSoundEnabled;
+        root["Alarm"]!["SoundFile"] = alarmSoundFile;
+        root["History"]!["RetentionDays"] = retentionDays;
+        File.WriteAllText(configPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 }

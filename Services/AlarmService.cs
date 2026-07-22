@@ -1,3 +1,5 @@
+using System.IO;
+using System.Media;
 using Microsoft.Extensions.Logging;
 using SmartEnvMon.Models;
 
@@ -9,15 +11,17 @@ namespace SmartEnvMon.Services;
 public class AlarmService : IAlarmService
 {
     private readonly IDatabaseService _db;
+    private readonly ISettingsService _settings;
     private readonly ILogger<AlarmService> _logger;
     private readonly object _alarmLock = new();
 
     public event EventHandler<AlarmRecordViewModel>? AlarmTriggered;
     public event EventHandler<AlarmRecordViewModel>? AlarmRecovered;
 
-    public AlarmService(IDatabaseService db, ILogger<AlarmService> logger)
+    public AlarmService(IDatabaseService db, ISettingsService settings, ILogger<AlarmService> logger)
     {
         _db = db;
+        _settings = settings;
         _logger = logger;
     }
 
@@ -99,6 +103,8 @@ public class AlarmService : IAlarmService
         _logger.LogWarning("报警触发: {DevName}/{RegName} - {Type} ({Value:F2}{Unit})",
             deviceName, registerName, alarmType == "High" ? "上限" : "下限", value, unit ?? "");
 
+        PlayAlarmSound();
+
         AlarmTriggered?.Invoke(this, vm);
         return vm;
     }
@@ -132,4 +138,29 @@ public class AlarmService : IAlarmService
         Unit = r.Unit,
         IsFlashing = !r.IsAcknowledged && !r.IsRecovered
     };
+
+    private void PlayAlarmSound()
+    {
+        if (!_settings.AlarmSoundEnabled) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                var soundFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, _settings.AlarmSoundFile);
+                if (File.Exists(soundFile))
+                {
+                    using var player = new SoundPlayer(soundFile);
+                    player.PlaySync();
+                }
+                else
+                {
+                    System.Media.SystemSounds.Beep.Play();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "播放报警声音失败");
+            }
+        });
+    }
 }

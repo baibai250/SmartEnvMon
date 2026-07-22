@@ -24,18 +24,27 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="报警列表" Style="{StaticResource PageTitle}" />
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <Run Text="未确认报警: " />
-                    <Run Text="{Binding UnacknowledgedCount}" FontWeight="Bold" Foreground="Red" />
-                    <Run Text=" | 显示: " />
-                    <Run Text="{Binding FilterText}" />
-                </TextBlock>
-                <Button Grid.Column="2" Content="切换筛选" Command="{Binding ToggleFilterCommand}"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <TextBlock>
+                        <Run Text="未确认报警: " />
+                        <Run Text="{Binding UnacknowledgedCount}" FontWeight="Bold" Foreground="Red" />
+                        <Run Text=" | 显示: " />
+                        <Run Text="{Binding FilterText}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="#888" Margin="20,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="测试报警" Command="{Binding TestAlarmCommand}"
+                        Style="{StaticResource BtnDanger}" Margin="0,0,4,0" Padding="8,4" FontSize="11" />
+                <Button Grid.Column="3" Content="切换筛选" Command="{Binding ToggleFilterCommand}"
                         Style="{StaticResource BtnPrimary}" Margin="0,0,4,0" />
-                <Button Grid.Column="3" Content="确认全部" Command="{Binding AcknowledgeAllCommand}"
-                        Style="{StaticResource BtnSuccess}" />
+                <Button Grid.Column="4" Content="确认全部" Command="{Binding AcknowledgeAllCommand}"
+                        Style="{StaticResource BtnSuccess}" Margin="0,0,4,0" />
+                <Button Grid.Column="5" Content="导出 CSV" Command="{Binding ExportAlarmsToCsvCommand}"
+                        Style="{StaticResource BtnWarning}" />
             </Grid>
         </Border>
 

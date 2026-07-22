@@ -75,12 +75,21 @@ public class DatabaseService : IDatabaseService, IDisposable
                 FOREIGN KEY (RegisterId) REFERENCES Registers(Id)
             );
 
+            CREATE TABLE IF NOT EXISTS Users (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Username TEXT NOT NULL UNIQUE,
+                PasswordHash TEXT NOT NULL,
+                DisplayName TEXT NOT NULL,
+                Role TEXT NOT NULL DEFAULT 'Viewer' CHECK(Role IN ('Viewer', 'Operator', 'Admin'))
+            );
+
             CREATE INDEX IF NOT EXISTS IX_History_DeviceRegister ON HistoryData(DeviceId, RegisterId, Timestamp);
             CREATE INDEX IF NOT EXISTS IX_Alarms_Device ON Alarms(DeviceId, RegisterId);
             CREATE INDEX IF NOT EXISTS IX_Alarms_Time ON Alarms(TriggerTime);
         ";
         await cmd.ExecuteNonQueryAsync();
         await SeedDefaultDataAsync();
+        await SeedDefaultUsersAsync();
         _logger.LogInformation("数据库初始化完成");
     }
 
@@ -429,6 +438,76 @@ public class DatabaseService : IDatabaseService, IDisposable
         Id = reader.GetInt32(0), Name = reader.GetString(1), IpAddress = reader.GetString(2),
         Port = reader.GetInt32(3), SlaveId = (byte)reader.GetInt32(4),
         IntervalMs = reader.GetInt32(5), IsEnabled = reader.GetInt32(6) == 1
+    };
+
+    private async Task SeedDefaultUsersAsync()
+    {
+        var count = await ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Users");
+        if (count > 0) return;
+        _logger.LogInformation("初始化默认用户...");
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        await AddUserAsync("admin", "admin123", "管理员", "Admin");
+        await AddUserAsync("operator", "oper123", "操作员", "Operator");
+        await AddUserAsync("viewer", "view123", "观察者", "Viewer");
+        _logger.LogInformation("默认用户初始化完成");
+    }
+
+    public async Task<UserInfo?> GetUserByUsernameAsync(string username)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            using var cmd = CreateCommand("SELECT * FROM Users WHERE Username = @u", ("@u", username));
+            using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+                return MapUser(reader);
+        }
+        finally { _lock.Release(); }
+        return null;
+    }
+
+    public async Task<UserInfo?> ValidateUserAsync(string username, string password)
+    {
+        var hash = HashPassword(password);
+        await _lock.WaitAsync();
+        try
+        {
+            using var cmd = CreateCommand(
+                "SELECT * FROM Users WHERE Username = @u AND PasswordHash = @p",
+                ("@u", username), ("@p", hash));
+            using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+                return MapUser(reader);
+        }
+        finally { _lock.Release(); }
+        return null;
+    }
+
+    public async Task AddUserAsync(string username, string password, string displayName, string role)
+    {
+        var hash = HashPassword(password);
+        await ExecuteNonQueryAsync(
+            "INSERT INTO Users (Username, PasswordHash, DisplayName, Role) VALUES (@u, @p, @d, @r)",
+            ("@u", username), ("@p", hash), ("@d", displayName), ("@r", role));
+    }
+
+    private static string HashPassword(string password)
+    {
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        var bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
+        return Convert.ToHexString(bytes).ToLower();
+    }
+
+    private static UserInfo MapUser(SqliteDataReader reader) => new()
+    {
+        Username = reader.GetString(1),
+        DisplayName = reader.GetString(3),
+        Role = reader.GetString(4) switch
+        {
+            "Admin" => UserRole.Admin,
+            "Operator" => UserRole.Operator,
+            _ => UserRole.Viewer
+        }
     };
 
     private static RegisterConfig MapRegister(SqliteDataReader reader) => new()

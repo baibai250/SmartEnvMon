@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SmartEnvMon.ViewModels"
              xmlns:conv="clr-namespace:SmartEnvMon.Converters"
+             xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
              d:DataContext="{d:DesignInstance vm:RealTimeDataViewModel}"
              mc:Ignorable="d">
     <UserControl.Resources>
@@ -13,6 +14,7 @@
     </UserControl.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -58,7 +60,34 @@
             </ItemsControl>
         </Border>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,0,0,5" Height="260">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8,4">
+                    <TextBlock Text="系统参数曲线" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox ItemsSource="{Binding ChartDeviceOptions}"
+                              SelectedItem="{Binding SelectedChartDevice}"
+                              MinWidth="140" />
+                    <ComboBox ItemsSource="{Binding ChartRegisterOptions}"
+                              SelectedItem="{Binding SelectedChartRegister}"
+                              MinWidth="120" Margin="6,0,0,0" />
+                    <TextBlock Text="{Binding ChartTitle}" FontSize="11" Foreground="#888" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+                <lvc:CartesianChart Grid.Row="1" Series="{Binding ChartSeries}" Margin="8,0,8,8" LegendLocation="Right">
+                    <lvc:CartesianChart.AxisX>
+                        <lvc:Axis Title="采样点" ShowLabels="False" />
+                    </lvc:CartesianChart.AxisX>
+                    <lvc:CartesianChart.AxisY>
+                        <lvc:Axis Title="数值" />
+                    </lvc:CartesianChart.AxisY>
+                </lvc:CartesianChart>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding DataPoints}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>

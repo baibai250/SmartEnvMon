@@ -30,6 +30,11 @@ public interface IDatabaseService
     Task<List<HistoryDataRecord>> QueryHistoryAsync(int deviceId, int registerId, DateTime from, DateTime to);
     Task CleanupHistoryAsync(int retentionDays);
 
+    // 用户管理
+    Task<UserInfo?> GetUserByUsernameAsync(string username);
+    Task AddUserAsync(string username, string password, string displayName, string role);
+    Task<UserInfo?> ValidateUserAsync(string username, string password);
+
     // 报警记录
     Task<long> InsertAlarmAsync(AlarmRecordInfo alarm);
     Task UpdateAlarmAcknowledgeAsync(long alarmId);

@@ -83,8 +83,8 @@ public partial class SettingsViewModel : ObservableObject
 
         try
         {
-            // In a real app, we'd write back to appsettings.json
-            // For now, log the values that would be saved
+            _settings.SaveSettings(timeout, retry, reconnect, AlarmSoundEnabled, AlarmSoundFile, retention);
+
             _logger.LogInformation("设置已保存: Timeout={Timeout}ms, Retry={Retry}, " +
                 "Reconnect={Reconnect}ms, SoundEnabled={Sound}, Retention={Retention}天",
                 timeout, retry, reconnect, AlarmSoundEnabled, retention);

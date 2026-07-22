@@ -28,14 +28,25 @@
                 </Grid.RowDefinitions>
 
                 <!-- App Logo/Title -->
-                <Border Grid.Row="0" Height="80" Background="#1B2A30" Padding="16">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="app.ico" Width="32" Height="32" Margin="0,0,10,0" />
-                        <StackPanel>
-                            <TextBlock Text="SmartEnvMon" FontSize="18" FontWeight="Bold" Foreground="#ECEFF1" />
-                            <TextBlock Text="智能环境监控系统" FontSize="11" Foreground="#78909C" Margin="0,2,0,0" />
+                <Border Grid.Row="0" Height="90" Background="#1B2A30" Padding="16">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
+                            <Image Source="app.ico" Width="32" Height="32" Margin="0,0,10,0" />
+                            <StackPanel>
+                                <TextBlock Text="SmartEnvMon" FontSize="18" FontWeight="Bold" Foreground="#ECEFF1" />
+                                <TextBlock Text="智能环境监控系统" FontSize="11" Foreground="#78909C" Margin="0,2,0,0" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="{Binding UserDisplayName}" FontSize="12" Foreground="#ECEFF1" FontWeight="SemiBold" />
+                            <TextBlock Text=" · " FontSize="12" Foreground="#78909C" />
+                            <TextBlock Text="{Binding UserRoleText}" FontSize="12" Foreground="#78909C" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
 
                 <!-- Navigation Buttons -->
@@ -45,7 +56,8 @@
                             Style="{StaticResource NavButton}" />
                     <Button Content="设备管理"
                             Command="{Binding NavigateToDeviceManagementCommand}"
-                            Style="{StaticResource NavButton}" />
+                            Style="{StaticResource NavButton}"
+                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                     <Button Content="报警列表"
                             Command="{Binding NavigateToAlarmCommand}"
                             Style="{StaticResource NavButton}" />
@@ -54,21 +66,40 @@
                             Style="{StaticResource NavButton}" />
                     <Button Content="系统设置"
                             Command="{Binding NavigateToSettingsCommand}"
-                            Style="{StaticResource NavButton}" />
+                            Style="{StaticResource NavButton}"
+                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
 
                 <!-- Spacer -->
                 <Grid Grid.Row="2" />
 
-                <!-- Exit Button -->
-                <Button Grid.Row="3" Content="     退出"
-                        Command="{Binding ShutdownCommand}"
-                        Style="{StaticResource NavButton}"
-                        Background="#1B2A30">
-                    <Button.Triggers>
-                        <EventTrigger RoutedEvent="Button.Click" />
-                    </Button.Triggers>
-                </Button>
+                <!-- Bottom Buttons -->
+                <StackPanel Grid.Row="3">
+                    <Button Command="{Binding ToggleMuteCommand}"
+                            Style="{StaticResource NavButton}"
+                            Background="#1B2A30">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="🔔 " FontSize="14" />
+                            <TextBlock Text="{Binding MuteButtonText}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding LogoutCommand}"
+                            Style="{StaticResource NavButton}"
+                            Background="#455A64">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="⇤ " FontSize="14" />
+                            <TextBlock Text="切换用户" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="     退出"
+                            Command="{Binding ShutdownCommand}"
+                            Style="{StaticResource NavButton}"
+                            Background="#1B2A30">
+                        <Button.Triggers>
+                            <EventTrigger RoutedEvent="Button.Click" />
+                        </Button.Triggers>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -94,6 +125,92 @@
                     </DataTemplate>
                 </ContentControl.Resources>
             </ContentControl>
+        </Border>
+
+        <!-- Login Overlay -->
+        <Border Grid.ColumnSpan="2"
+                Background="#F5F5F5"
+                Visibility="{Binding IsLoginVisible, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Border Width="360" Height="Auto" Background="White" CornerRadius="8"
+                        BorderBrush="#263238" BorderThickness="2" Padding="24"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="SmartEnvMon 登录" FontSize="22" FontWeight="Bold"
+                                   Foreground="#263238" HorizontalAlignment="Center" Margin="0,0,0,20" />
+                        <TextBlock Text="用户名" FontSize="13" Foreground="#555" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding LoginUserNames}"
+                                  SelectedItem="{Binding LoginUsername, UpdateSourceTrigger=PropertyChanged}"
+                                  FontSize="16" Padding="8,4" Margin="0,0,0,12"
+                                  BorderBrush="#CCC" IsEditable="False" />
+                        <TextBlock Text="密码" FontSize="13" Foreground="#555" Margin="0,0,0,4" />
+                        <PasswordBox x:Name="LoginPasswordBox" FontSize="16" Padding="8,6" Margin="0,0,0,16"
+                                     BorderBrush="#CCC" BorderThickness="1"
+                                     KeyDown="OnLoginPasswordKeyDown" />
+                        <TextBlock Text="{Binding LoginError}" Foreground="#F44336"
+                                   FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                        <Button Content="登 录" Click="OnLoginClick"
+                                IsDefault="True" Height="40" FontSize="16" FontWeight="Bold"
+                                Foreground="White" BorderThickness="0" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="#263238" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#37474F" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Alarm Popup Overlay (must be last to render on top) -->
+        <Border Grid.ColumnSpan="2"
+                Background="#80000000"
+                Visibility="{Binding IsAlarmPopupVisible, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Border Width="420" Height="Auto" Background="White" CornerRadius="8"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Padding="24" BorderBrush="#F44336" BorderThickness="2">
+                    <StackPanel>
+                        <TextBlock Text="⚠ 报警触发" FontSize="22" FontWeight="Bold"
+                                   Foreground="#F44336" HorizontalAlignment="Center" Margin="0,0,0,16" />
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="设备" FontWeight="SemiBold" Foreground="#555" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PopupDeviceName}" FontSize="16" FontWeight="Bold" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="变量" FontWeight="SemiBold" Foreground="#555" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PopupRegisterName}" FontSize="16" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="报警值" FontWeight="SemiBold" Foreground="#555" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PopupAlarmValue}" FontSize="16" Foreground="#F44336" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="类型" FontWeight="SemiBold" Foreground="#555" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PopupAlarmType}" FontSize="16" Foreground="#F44336" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="时间" FontWeight="SemiBold" Foreground="#555" Margin="0,8,0,0" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PopupTime}" FontSize="14" Foreground="#888" Margin="0,8,0,0" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                            <Button Content="确认并查看" Command="{Binding AcknowledgeAndNavigateCommand}"
+                                    Style="{StaticResource BtnDanger}" Padding="16,8" Margin="0,0,8,0" />
+                            <Button Content="稍后处理" Command="{Binding NavigateToAlarmFromPopupCommand}"
+                                    Style="{StaticResource BtnDefault}" Padding="16,8" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </Window>
