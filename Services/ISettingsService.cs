@@ -13,6 +13,7 @@ public interface ISettingsService
     string AlarmSoundFile { get; }
     int MaxDisplayPoints { get; }
     int RetentionDays { get; }
+    int ScanIntervalMs { get; }
     T GetValue<T>(string section, string key, T defaultValue);
-    void SaveSettings(int modbusTimeoutMs, int modbusRetryCount, int reconnectIntervalMs, bool alarmSoundEnabled, string alarmSoundFile, int retentionDays);
+    void SaveSettings(int modbusTimeoutMs, int modbusRetryCount, int reconnectIntervalMs, bool alarmSoundEnabled, string alarmSoundFile, int retentionDays, int scanIntervalMs);
 }

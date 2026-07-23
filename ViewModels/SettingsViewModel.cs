@@ -29,6 +29,9 @@ public partial class SettingsViewModel : ObservableObject
     private string _retentionDays;
 
     [ObservableProperty]
+    private string _scanIntervalMs;
+
+    [ObservableProperty]
     private string _connectionString;
 
     [ObservableProperty]
@@ -46,6 +49,9 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _retentionDaysError = "";
 
+    [ObservableProperty]
+    private string _scanIntervalError = "";
+
     public SettingsViewModel(ISettingsService settings, ILogger<SettingsViewModel> logger)
     {
         _settings = settings;
@@ -58,6 +64,7 @@ public partial class SettingsViewModel : ObservableObject
         AlarmSoundEnabled = settings.AlarmSoundEnabled;
         AlarmSoundFile = settings.AlarmSoundFile;
         RetentionDays = settings.RetentionDays.ToString();
+        ScanIntervalMs = settings.ScanIntervalMs.ToString();
         ConnectionString = settings.ConnectionString;
     }
 
@@ -74,6 +81,8 @@ public partial class SettingsViewModel : ObservableObject
             errors.Add("重连间隔必须为正整数");
         if (!int.TryParse(RetentionDays, out var retention) || retention <= 0)
             errors.Add("保留天数必须为正整数");
+        if (!int.TryParse(ScanIntervalMs, out var scanInterval) || scanInterval < 50)
+            errors.Add("采集间隔不能小于50ms");
 
         if (errors.Count > 0)
         {
@@ -83,11 +92,11 @@ public partial class SettingsViewModel : ObservableObject
 
         try
         {
-            _settings.SaveSettings(timeout, retry, reconnect, AlarmSoundEnabled, AlarmSoundFile, retention);
+            _settings.SaveSettings(timeout, retry, reconnect, AlarmSoundEnabled, AlarmSoundFile, retention, scanInterval);
 
             _logger.LogInformation("设置已保存: Timeout={Timeout}ms, Retry={Retry}, " +
-                "Reconnect={Reconnect}ms, SoundEnabled={Sound}, Retention={Retention}天",
-                timeout, retry, reconnect, AlarmSoundEnabled, retention);
+                "Reconnect={Reconnect}ms, SoundEnabled={Sound}, Retention={Retention}天, Scan={Scan}ms",
+                timeout, retry, reconnect, AlarmSoundEnabled, retention, scanInterval);
 
             StatusText = $"设置已保存 ({DateTime.Now:HH:mm:ss})";
         }
@@ -107,10 +116,12 @@ public partial class SettingsViewModel : ObservableObject
         AlarmSoundEnabled = true;
         AlarmSoundFile = "alarm.wav";
         RetentionDays = "30";
+        ScanIntervalMs = "200";
         ModbusTimeoutError = "";
         ModbusRetryError = "";
         ReconnectIntervalError = "";
         RetentionDaysError = "";
+        ScanIntervalError = "";
         StatusText = "已恢复默认值";
     }
 }

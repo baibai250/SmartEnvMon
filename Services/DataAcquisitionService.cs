@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartEnvMon.Models;
 
@@ -103,9 +104,12 @@ public class DataAcquisitionService : IDataAcquisitionService
 
             while (!ct.IsCancellationRequested)
             {
+                var sw = Stopwatch.StartNew();
                 await ScanAllDevicesAsync(ct);
-                // Small delay to prevent tight loop
-                await Task.Delay(200, ct);
+                sw.Stop();
+                var remaining = _settings.ScanIntervalMs - (int)sw.ElapsedMilliseconds;
+                if (remaining > 0)
+                    await Task.Delay(remaining, ct);
             }
         }
         catch (OperationCanceledException) { }
@@ -170,6 +174,17 @@ public class DataAcquisitionService : IDataAcquisitionService
     {
         var registers = await _db.GetRegistersByDeviceIdAsync(device.Id);
         if (registers.Count == 0) return;
+
+        // 跳过仍在退避期的设备
+        if (_disconnectedSince.TryGetValue(device.Id, out var lastFail))
+        {
+            var retryCount = _retryCounts.GetValueOrDefault(device.Id, 0);
+            var backoffMs = Math.Min(
+                _settings.ReconnectIntervalMs * (int)Math.Pow(2, Math.Min(retryCount, 5)),
+                30000);
+            if ((DateTime.Now - lastFail).TotalMilliseconds < backoffMs)
+                return;
+        }
 
         try
         {
@@ -291,10 +306,7 @@ public class DataAcquisitionService : IDataAcquisitionService
                 UpdateDeviceStatus(device.Id, DeviceConnectionStatus.离线, ex.Message);
             }
 
-            _disconnectedSince.TryAdd(device.Id, DateTime.Now);
-
-            // 延时回退（不阻塞其他设备）
-            await Task.Delay(delayMs);
+            _disconnectedSince[device.Id] = DateTime.Now;
         }
     }
 

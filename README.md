@@ -2,7 +2,7 @@
 
 ## 一、项目概述
 
-SmartEnvMon（智能环境监控系统）是一个基于 **.NET 8 WPF** 的工业 SCADA 桌面应用，采用 **MVVM 架构**，通过 **Modbus TCP** 协议采集环境监控数据，提供实时监控、设备管理、报警管理和历史查询等功能。
+SmartEnvMon（智能环境监控系统）是一个基于 **.NET 8 WPF** 的工业 SCADA 桌面应用，采用 **MVVM 架构**，通过 **Modbus TCP** 协议采集环境监控数据，提供实时监控、设备管理、报警管理、历史查询、用户权限管理等功能。
 
 | 项目      | 内容                              |
 | --------- | --------------------------------- |
@@ -21,12 +21,13 @@ SmartEnvMon（智能环境监控系统）是一个基于 **.NET 8 WPF** 的工�
 ```
 SmartEnvMon/
 ├── App.xaml / .cs           # 应用入口、DI 注册、Serilog 初始化
-├── MainWindow.xaml / .cs    # 主窗口：左侧导航 + 右侧内容区
+├── MainWindow.xaml / .cs    # 主窗口：左侧导航 + 右侧内容区 + 登录/报警覆盖层
 ├── appsettings.json         # 应用配置（DB/Modbus/报警/历史）
 ├── SmartEnvMon.csproj       # 项目文件（NuGet 依赖）
 ├── .gitignore
 ├── Models/
-│   └── DeviceConfig.cs      # 7 个模型类（设备/寄存器/数据点/报警等）
+│   ├── DeviceConfig.cs      # 7 个模型类（设备/寄存器/数据点/报警等）
+│   └── UserInfo.cs          # 用户模型 + 角色枚举
 ├── Converters/
 │   └── ValueConverters.cs   # 6 个值转换器
 ├── Services/                # 服务层：接口 + 实现
@@ -34,7 +35,8 @@ SmartEnvMon/
 │   ├── IModbusService.cs / ModbusService.cs
 │   ├── IDatabaseService.cs / DatabaseService.cs
 │   ├── IDataAcquisitionService.cs / DataAcquisitionService.cs
-│   └── IAlarmService.cs / AlarmService.cs
+│   ├── IAlarmService.cs / AlarmService.cs
+│   └── IUserService.cs / UserService.cs
 ├── ViewModels/              # ViewModel 层
 │   ├── MainViewModel.cs
 │   ├── RealTimeDataViewModel.cs
@@ -63,7 +65,7 @@ SmartEnvMon/
 | `BtnPrimary` | #2196F3 | 查询、添加、确认       |
 | `BtnSuccess` | #4CAF50 | 保存、启动、导出       |
 | `BtnDanger`  | #F44336 | 删除、停止             |
-| `BtnWarning` | #FF9800 | 手动采集、恢复默认值   |
+| `BtnWarning` | #FF9800 | 手动采集、测试报警     |
 | `BtnDefault` | #9E9E9E | 取消                   |
 | `BtnInfo`    | #607D8B | 快捷时间范围           |
 | `NavButton`  | 透明    | 左侧导航栏按钮         |
@@ -86,7 +88,7 @@ SmartEnvMon/
 
 ---
 
-## 四、数据模型（Models/DeviceConfig.cs）
+## 四、数据模型
 
 ### 4.1 DeviceConfig
 Modbus TCP 设备配置。
@@ -169,6 +171,18 @@ Modbus TCP 设备配置。
 | StatusDisplay  | string | 只读计算 | "未确认"/"已确认"/"已恢复"                 |
 | AlarmTypeDisplay | string | 只读计算 | "上限"/"下限"                             |
 
+### 4.9 UserInfo + UserRole
+
+```csharp
+public enum UserRole { Viewer, Operator, Admin }
+```
+
+| 属性        | 类型     | 说明     |
+| ----------- | -------- | -------- |
+| Username    | string   | 用户名   |
+| DisplayName | string   | 显示名   |
+| Role        | UserRole | 角色     |
+
 ---
 
 ## 五、值转换器（Converters/ValueConverters.cs）
@@ -188,6 +202,7 @@ Modbus TCP 设备配置。
 
 ### 6.1 SettingsService
 - 从 `appsettings.json` 读取配置
+- `SaveSettings()` 将修改写回 `appsettings.json`（持久化）
 - 提供 `GetValue<T>(section, key, defaultValue)` 通用读取方法
 - 所有配置项有安全默认值
 
@@ -199,10 +214,10 @@ Modbus TCP 设备配置。
 
 ### 6.3 DatabaseService
 - SQLite 数据库，WAL 模式，外键约束
-- 4 张表：Devices / Registers / HistoryData / Alarms
+- 5 张表：Devices / Registers / HistoryData / Alarms / Users
 - 使用 `SemaphoreSlim` 保证写操作串行化
 - 批量插入使用事务（InsertHistoryBatchAsync）
-- 启动时自动创建种子数据（3 个设备，15 个寄存器）
+- 启动时自动创建种子数据
 
 #### 数据库表结构
 
@@ -247,6 +262,17 @@ CREATE TABLE Alarms (
 )
 ```
 
+**Users**
+```sql
+CREATE TABLE Users (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Username TEXT NOT NULL UNIQUE,
+    PasswordHash TEXT NOT NULL,
+    DisplayName TEXT NOT NULL,
+    Role TEXT NOT NULL DEFAULT 'Viewer' CHECK(Role IN ('Viewer', 'Operator', 'Admin'))
+)
+```
+
 ### 6.4 DataAcquisitionService
 核心数据采集服务。
 
@@ -281,30 +307,54 @@ StartAsync → 初始化状态 → MainLoopAsync → 每200ms执行ScanAllDevice
 ```
 正常 → CheckAlarm → 超限 → CreateAlarm → AlarmTriggered 事件
                                               ↓
-                                        AlarmViewModel 接收
+                                    AlarmViewModel 接收 (列表更新)
+                                              ↓
+                                    MainViewModel 接收 (弹窗+声音)
                                               ↓
                         确认 → AcknowledgeAlarm → 恢复 → RecoverAlarm
 ```
 
 - `CheckAlarmAsync`：比较值与 HighAlarm/LowAlarm 阈值，返回 "High"/"Low"/null
 - `CreateAlarmAsync`：写入数据库，创建 `AlarmRecordViewModel`（IsFlashing=true），触发事件
+- `PlayAlarmSound()`：在 `CreateAlarmAsync` 中调用，播放 `.wav` 声音文件（`SoundEnabled`/`SoundFile` 控制），找不到文件时回退到系统 Beep
 - `RecoverAlarmAsync`：更新数据库恢复时间，触发事件
 - `AcknowledgeAlarmAsync`：更新数据库确认时间
+
+### 6.6 UserService
+
+三角色权限系统，用户数据存储在 `Users` 表中，密码使用 SHA256 哈希。
+
+| 角色     | 权限                                     |
+| -------- | ---------------------------------------- |
+| Admin    | 全部功能（设备管理、系统设置可见）       |
+| Operator | 查看实时/报警/历史，导出 CSV             |
+| Viewer   | 仅查看实时数据                           |
+
+**默认账号：**
+
+| 用户名     | 密码     | 角色     |
+| ---------- | -------- | -------- |
+| admin      | admin123 | 管理员   |
+| operator   | oper123  | 操作员   |
+| viewer     | view123  | 观察者   |
 
 ---
 
 ## 七、ViewModel 层
 
 ### 7.1 MainViewModel
-- 管理页面导航：持有所有子 ViewModel 实例（均为 Transient，在 App.xaml.cs 中注册）
+- 管理页面导航：持有所有子 ViewModel 实例
+- 登录覆盖层控制（`IsLoginVisible`）
+- 报警弹窗覆盖层控制（`IsAlarmPopupVisible` / `IsAlarmMuted`）
 - 通过 `CurrentViewModel` 属性驱动 `ContentControl` 切换页面
-- 5 个导航命令对应 5 个页面
-- `ShutdownCommand` 有退出确认弹窗
+- 权限控制：设备管理和系统设置按钮仅对 Admin 可见
+- `LogoutCommand` / `ShutdownCommand`
 
 ### 7.2 RealTimeDataViewModel
 - 订阅 `DataAcquisitionService.DataUpdated` 和 `DeviceStatusChanged` 事件
 - `OnActivated()` 自动启动采集
 - 通过 `Dispatcher.Invoke` 将事件数据更新到 UI 线程的 `ObservableCollection`
+- LiveCharts 趋势图：选择系统（设备）后显示该系统的所有参数曲线，支持单个参数筛选
 
 ### 7.3 DeviceManagementViewModel
 - 设备和寄存器的 CRUD 操作
@@ -316,6 +366,8 @@ StartAsync → 初始化状态 → MainLoopAsync → 每200ms执行ScanAllDevice
 - 订阅 `AlarmService.AlarmTriggered` 和 `AlarmRecovered` 事件
 - 使用 `DispatcherTimer`（500ms）实现未确认报警的闪烁效果
 - 支持"未确认"筛选和全部确认
+- 测试报警按钮：手动触发报警验证声音+弹窗
+- 报警 CSV 导出（UTF-8 BOM）
 
 ### 7.5 HistoryQueryViewModel
 - 按设备、寄存器、时间范围查询历史数据
@@ -324,7 +376,7 @@ StartAsync → 初始化状态 → MainLoopAsync → 每200ms执行ScanAllDevice
 
 ### 7.6 SettingsViewModel
 - 读取 `ISettingsService` 显示当前配置
-- `SaveSettingsCommand`：验证输入合法性
+- `SaveSettingsCommand`：验证输入合法性 + 持久化到 `appsettings.json`
 - `ResetDefaultsCommand`：恢复默认值
 
 ---
@@ -339,6 +391,10 @@ ModbusService.ReadHoldingRegistersAsync
 DataAcquisitionService.PollDeviceAsync
     ↓
     ├─ AlarmService.CheckAlarmAsync → 报警/恢复
+    │     └─ CreateAlarmAsync → PlayAlarmSound(.wav/beep)
+    │         └─ AlarmTriggered 事件
+    │              ├─ AlarmViewModel → 列表插入
+    │              └─ MainViewModel → 弹窗覆盖层
     ├─ DatabaseService.InsertHistoryBatchAsync
     └─ Event: DataUpdated
          ↓ (Dispatcher.Invoke)
@@ -346,7 +402,8 @@ DataAcquisitionService.PollDeviceAsync
          ↓ (ObservableCollection 更新)
     RealTimeDataView.xaml (数据绑定)
          ├─ 数值卡片: 正常=绿色(#4CAF50), 超限=红色(#F44336)
-         └─ 卡片边框: 正常=绿色, 超限=红色
+         ├─ 设备状态指示条: 在线/离线/重连中
+         └─ 系统参数曲线 (LiveCharts): 选择系统→显示所有参数曲线
 ```
 
 ---
@@ -362,6 +419,14 @@ DataAcquisitionService.PollDeviceAsync
 | 超下限 | #F44336 红 | #F44336 红 | #F44336 红 |
 
 判断条件：`RealTimeDataPoint.IsAlarm` = `Value > HighAlarm || Value < LowAlarm`
+
+报警列表行颜色：
+
+| 状态     | 背景色   |
+| -------- | -------- |
+| 未确认   | #FFF0F0  |
+| 闪烁中   | #FFE0E0  |
+| 已恢复   | 灰色文字  |
 
 ---
 
@@ -387,6 +452,11 @@ DataAcquisitionService.PollDeviceAsync
 2. 在 `ISettingsService` 接口中添加属性
 3. 在 `SettingsService` 中实现读取逻辑
 4. 在 `SettingsViewModel` 中添加对应的 ObservableProperty 和 UI 控件
+5. 在 `SaveSettings` 方法中添加对应的写回逻辑
+
+### 10.4 添加新用户
+
+用户数据存储在 SQLite `Users` 表中，密码使用 SHA256 哈希。可以通过数据库工具直接插入，或通过代码调用 `DatabaseService.AddUserAsync()`。
 
 ---
 
@@ -400,7 +470,7 @@ DataAcquisitionService.PollDeviceAsync
 | Microsoft.Extensions.DependencyInjection | 10.0.10 | DI 容器             |
 | Microsoft.Extensions.Logging             | 10.0.0 | 日志抽象            |
 | NModbus                                  | 3.0.83 | Modbus TCP 通信     |
-| Prevu.LiveCharts.Wpf.NetCore             | 0.9.9.1 | 图表（预留）        |
+| Prevu.LiveCharts.Wpf.NetCore             | 0.9.9.1 | 实时趋势图          |
 | Serilog.Extensions.Hosting               | 8.0.0  | Serilog 集成        |
 | Serilog.Sinks.File                       | 6.0.0  | 文件日志             |
 
@@ -427,13 +497,22 @@ dotnet publish -c Release -r win-x64 --self-contained true
 ## 十三、常见问题
 
 **Q: CSV 导出中文乱码？**
-A: `File.WriteAllLinesAsync` 使用了 `Encoding.UTF8`（带 BOM），确保 Excel 能正确识别 UTF-8 编码。
+A: 使用了 `Encoding.UTF8`（带 BOM），确保 Excel 能正确识别 UTF-8 编码。
 
-**Q: XAML DeferrableContent 错误？**
-A: 避免在同一 `ResourceDictionary` 中使用 `BasedOn="{StaticResource ...}"` 跨 Style 引用。改用共享 `ControlTemplate` + 独立的 Style。
+**Q: 报警没有声音？**
+A: 检查系统设置中"报警音效"是否开启，以及 `alarm.wav` 文件是否存在于运行目录。没有 `.wav` 文件时会自动使用系统 Beep。
+
+**Q: 报警弹窗不出现？**
+A: 检查是否开启了"屏蔽报警"（侧边栏底部开关）。
 
 **Q: 数据采集没有启动？**
-A: 进入"实时数据监控"页面会自动调用 `OnActivated()` 启动采集。也可以手动点击"启动采集"按钮。
+A: 登录成功后自动启动采集。也可以手动点击实时数据页面的"启动采集"按钮。
+
+**Q: 设备管理和系统设置按钮不见了？**
+A: 只有 Admin 角色（admin/admin123）才能看到这些按钮。
 
 **Q: 数据库在哪里？**
 A: SQLite 文件 `data.db` 在运行目录下。首次启动自动创建表和种子数据。
+
+**Q: 密码忘记了？**
+A: 删除 `data.db` 文件后重启应用，会自动重建数据库并恢复默认用户。

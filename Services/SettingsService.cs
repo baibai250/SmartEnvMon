@@ -10,11 +10,13 @@ namespace SmartEnvMon.Services;
 /// </summary>
 public class SettingsService : ISettingsService
 {
+    private readonly string _configPath;
     private readonly IConfiguration _configuration;
 
     public SettingsService(IConfiguration configuration)
     {
         _configuration = configuration;
+        _configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
     }
 
     public string ConnectionString =>
@@ -41,6 +43,21 @@ public class SettingsService : ISettingsService
     public int RetentionDays =>
         int.TryParse(_configuration.GetSection("History")["RetentionDays"], out var rd) ? rd : 30;
 
+    public int ScanIntervalMs => TryReadScanInterval();
+
+    private int TryReadScanInterval()
+    {
+        try
+        {
+            var json = File.ReadAllText(_configPath);
+            var root = JsonNode.Parse(json);
+            if (root?["Acquisition"]?["ScanIntervalMs"] is JsonValue val && val.TryGetValue(out int si))
+                return si;
+        }
+        catch { }
+        return 200;
+    }
+
     public T GetValue<T>(string section, string key, T defaultValue)
     {
         var val = _configuration.GetSection(section)[key];
@@ -50,10 +67,9 @@ public class SettingsService : ISettingsService
     }
 
     public void SaveSettings(int modbusTimeoutMs, int modbusRetryCount, int reconnectIntervalMs,
-        bool alarmSoundEnabled, string alarmSoundFile, int retentionDays)
+        bool alarmSoundEnabled, string alarmSoundFile, int retentionDays, int scanIntervalMs)
     {
-        var configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
-        var json = File.ReadAllText(configPath);
+        var json = File.ReadAllText(_configPath);
         var root = JsonNode.Parse(json)!.AsObject();
         root["Modbus"]!["TimeoutMs"] = modbusTimeoutMs;
         root["Modbus"]!["RetryCount"] = modbusRetryCount;
@@ -61,6 +77,8 @@ public class SettingsService : ISettingsService
         root["Alarm"]!["SoundEnabled"] = alarmSoundEnabled;
         root["Alarm"]!["SoundFile"] = alarmSoundFile;
         root["History"]!["RetentionDays"] = retentionDays;
-        File.WriteAllText(configPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        if (root["Acquisition"] == null) root["Acquisition"] = new JsonObject();
+        root["Acquisition"]!["ScanIntervalMs"] = scanIntervalMs;
+        File.WriteAllText(_configPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 }
